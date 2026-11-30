@@ -1,0 +1,9 @@
+PROMPT:
+I shared the pre-task PDF and asked: "Let's plan first how to complete this in 4 days."
+
+AI OUTPUT (summary):
+- Suggested Express + SQLite over Spring Boot, since I haven't used either
+  and Express keeps the whole app in JavaScript
+- Day plan: Day 1 backend API + deploy, Day 2 Vue frontend + deploy,
+  Day 3 polish + README, Day 4 final check and submit
+- Advised deploying the backend on day 1, while the app is small
