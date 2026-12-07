@@ -4,11 +4,11 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
-    "engines": {
-      "node": ">=24"
-    },
     "start": "node server.js",
     "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=24"
   },
   "dependencies": {
     "cors": "^2.8.5",
