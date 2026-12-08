@@ -1,19 +1,59 @@
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted, nextTick } from "vue";
 
 const API_URL = import.meta.env.VITE_API_URL;
+
+const COLORS = [
+  { name: "yellow", cls: "bg-[#fec971]" },
+  { name: "orange", cls: "bg-[#fe9b72]" },
+  { name: "purple", cls: "bg-[#b693fd]" },
+  { name: "cyan", cls: "bg-[#00d4fe]" },
+  { name: "lime", cls: "bg-[#e4ee91]" },
+];
+
+function colorClass(name) {
+  return (COLORS.find((c) => c.name === name) ?? COLORS[0]).cls;
+}
 
 // The list
 const notes = ref([]);
 const loading = ref(true);
 const error = ref("");
 
-// The form
-const title = ref("");
-const content = ref("");
-const editingId = ref(null); // null = creating, a number = editing that note
+// The note being created or edited: null, or { id, title, content, color }.
+// id is null for a new note.
+const editing = ref(null);
 const saving = ref(false);
 const formError = ref("");
+const dotsOpen = ref(false);
+
+let titleEl = null;
+function setTitleEl(el) {
+  if (el) titleEl = el;
+}
+
+// Search by title or content, ignoring upper/lower case
+const search = ref("");
+
+const filteredNotes = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  if (!q) return notes.value;
+  return notes.value.filter(
+    (n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
+  );
+});
+
+// A new note's editor appears first, before the saved notes
+const cards = computed(() =>
+  editing.value && editing.value.id === null
+    ? [{ id: "new" }, ...filteredNotes.value]
+    : filteredNotes.value
+);
+
+function isBeingEdited(item) {
+  if (!editing.value) return false;
+  return item.id === "new" ? editing.value.id === null : editing.value.id === item.id;
+}
 
 async function loadNotes() {
   error.value = "";
@@ -29,23 +69,30 @@ async function loadNotes() {
   }
 }
 
-function startEdit(note) {
-  editingId.value = note.id;
-  title.value = note.title;
-  content.value = note.content;
+async function openEditor(draft) {
+  editing.value = draft;
   formError.value = "";
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  dotsOpen.value = false;
+  await nextTick();
+  titleEl?.focus();
 }
 
-function resetForm() {
-  editingId.value = null;
-  title.value = "";
-  content.value = "";
+function startNew(color) {
+  openEditor({ id: null, title: "", content: "", color });
+}
+
+function startEdit(note) {
+  openEditor({ id: note.id, title: note.title, content: note.content, color: note.color });
+}
+
+function cancelEdit() {
+  editing.value = null;
   formError.value = "";
 }
 
 async function saveNote() {
-  if (title.value.trim() === "") {
+  const draft = editing.value;
+  if (draft.title.trim() === "") {
     formError.value = "Please enter a title.";
     return;
   }
@@ -53,22 +100,20 @@ async function saveNote() {
   saving.value = true;
   formError.value = "";
 
-  const isEditing = editingId.value !== null;
-  const url = isEditing
-    ? `${API_URL}/api/notes/${editingId.value}`
-    : `${API_URL}/api/notes`;
+  const isEditing = draft.id !== null;
+  const url = isEditing ? `${API_URL}/api/notes/${draft.id}` : `${API_URL}/api/notes`;
 
   try {
     const res = await fetch(url, {
       method: isEditing ? "PUT" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: title.value, content: content.value }),
+      body: JSON.stringify({ title: draft.title, content: draft.content, color: draft.color }),
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || `Server responded with ${res.status}`);
     }
-    resetForm();
+    editing.value = null;
     await loadNotes();
   } catch (err) {
     formError.value = err.message;
@@ -83,7 +128,7 @@ async function deleteNote(note) {
   try {
     const res = await fetch(`${API_URL}/api/notes/${note.id}`, { method: "DELETE" });
     if (!res.ok) throw new Error(`Server responded with ${res.status}`);
-    if (editingId.value === note.id) resetForm();
+    if (editing.value?.id === note.id) editing.value = null;
     await loadNotes();
   } catch (err) {
     alert("Could not delete the note. Please try again.");
@@ -107,87 +152,181 @@ onMounted(loadNotes);
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-800">
-    <main class="mx-auto max-w-3xl px-4 py-10">
-      <header class="mb-8">
-        <h1 class="text-3xl font-semibold tracking-tight">My notes</h1>
-        <p class="mt-1 text-slate-500">Write, edit and organise your notes.</p>
-      </header>
-
-      <form
-        @submit.prevent="saveNote"
-        class="mb-10 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-      >
-        <h2 class="mb-4 text-lg font-medium">
-          {{ editingId ? "Edit note" : "New note" }}
-        </h2>
-        <input
-          v-model="title"
-          placeholder="Title"
-          maxlength="200"
-          class="mb-3 w-full rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-        />
-        <textarea
-          v-model="content"
-          placeholder="Write your note..."
-          rows="5"
-          class="mb-3 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-        ></textarea>
-        <p v-if="formError" class="mb-3 text-sm text-red-600">{{ formError }}</p>
-        <div class="flex gap-2">
-          <button
-            type="submit"
-            :disabled="saving"
-            class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {{ saving ? "Saving..." : editingId ? "Save changes" : "Add note" }}
-          </button>
-          <button
-            v-if="editingId"
-            type="button"
-            @click="resetForm"
-            class="rounded-lg border border-slate-300 px-4 py-2 transition hover:bg-slate-100"
-          >
-            Cancel
-          </button>
-        </div>
-      </form>
-
-      <p v-if="loading" class="text-slate-500">Loading notes...</p>
-      <p v-else-if="error" class="rounded-lg bg-red-50 p-4 text-red-700">{{ error }}</p>
-      <div
-        v-else-if="notes.length === 0"
-        class="rounded-xl border border-dashed border-slate-300 p-10 text-center text-slate-500"
-      >
-        No notes yet. Write your first one above.
-      </div>
-
-      <ul v-else class="grid gap-4 sm:grid-cols-2">
-        <li
-          v-for="note in notes"
-          :key="note.id"
-          class="flex flex-col rounded-xl border bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-          :class="editingId === note.id ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'"
+  <div class="min-h-screen bg-slate-100 text-slate-800">
+    <div
+      class="mx-auto flex min-h-screen max-w-6xl bg-white sm:my-6 sm:min-h-[calc(100vh-3rem)] sm:rounded-3xl sm:shadow-sm"
+    >
+      <!-- Sidebar: tablet and desktop -->
+      <aside class="hidden w-24 shrink-0 flex-col items-center border-r border-slate-100 py-6 sm:flex">
+        <span class="mb-10 text-sm font-semibold">Notes</span>
+        <button
+          @click="dotsOpen = !dotsOpen"
+          :aria-label="dotsOpen ? 'Close colour menu' : 'New note'"
+          :aria-expanded="dotsOpen"
+          class="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-white transition hover:bg-slate-700"
         >
-          <h3 class="mb-2 break-words text-lg font-medium">{{ note.title }}</h3>
-          <p class="mb-4 flex-1 whitespace-pre-wrap break-words text-slate-600">{{ note.content }}</p>
-          <p class="mb-3 text-xs text-slate-400">Updated {{ formatDate(note.updated_at) }}</p>
-          <div class="flex gap-2">
-            <button
-              @click="startEdit(note)"
-              class="rounded-md px-3 py-1.5 text-sm text-indigo-600 transition hover:bg-indigo-50"
+          <span
+            class="text-2xl leading-none transition-transform duration-300"
+            :class="dotsOpen ? 'rotate-45' : ''"
+          >+</span>
+        </button>
+        <div class="mt-6 flex flex-col items-center gap-4">
+          <button
+            v-for="(c, i) in COLORS"
+            :key="c.name"
+            @click="startNew(c.name)"
+            :aria-label="`New ${c.name} note`"
+            :tabindex="dotsOpen ? 0 : -1"
+            class="h-5 w-5 rounded-full transition-all duration-300 hover:scale-125"
+            :class="[
+              c.cls,
+              dotsOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 scale-50 opacity-0',
+            ]"
+            :style="{ transitionDelay: dotsOpen ? `${i * 40}ms` : '0ms' }"
+          ></button>
+        </div>
+      </aside>
+
+      <main class="flex-1 px-5 py-6 sm:px-10 sm:py-10">
+              <div class="relative mb-8 max-w-md">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            v-model="search"
+            type="search"
+            placeholder="Search notes"
+            aria-label="Search notes"
+            class="w-full rounded-full bg-slate-100 py-2.5 pl-11 pr-4 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-300"
+          />
+        </div>
+        <h1 class="mb-6 text-4xl font-bold tracking-tight sm:mb-10 sm:text-5xl">Notes</h1>
+
+        <!-- Phone: colour dots in a row -->
+        <div class="mb-6 flex items-center gap-3 sm:hidden">
+          <span class="text-sm text-slate-500">New:</span>
+          <button
+            v-for="c in COLORS"
+            :key="c.name"
+            @click="startNew(c.name)"
+            :aria-label="`New ${c.name} note`"
+            class="h-7 w-7 rounded-full"
+            :class="c.cls"
+          ></button>
+        </div>
+
+        <p v-if="loading" class="text-slate-500">Loading notes...</p>
+        <p v-else-if="error" class="rounded-xl bg-red-50 p-4 text-red-700">{{ error }}</p>
+        <p
+          v-else-if="cards.length === 0"
+          class="rounded-2xl border-2 border-dashed border-slate-200 p-10 text-center text-slate-500"
+        >
+        {{ search.trim() ? `No notes match "${search.trim()}".` : "No notes yet. Click + and pick a colour." }}
+        </p>
+
+        <ul v-else class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <template v-for="item in cards" :key="item.id">
+            <!-- Editor card: a new note, or the note being edited -->
+            <li
+              v-if="isBeingEdited(item)"
+              class="flex min-h-56 flex-col rounded-3xl p-5 ring-4 ring-slate-900"
+              :class="colorClass(editing.color)"
             >
-              Edit
-            </button>
-            <button
-              @click="deleteNote(note)"
-              class="rounded-md px-3 py-1.5 text-sm text-red-600 transition hover:bg-red-50"
+              <form @submit.prevent="saveNote" class="flex flex-1 flex-col">
+                <input
+                  :ref="setTitleEl"
+                  v-model="editing.title"
+                  placeholder="Title"
+                  maxlength="200"
+                  class="mb-2 w-full bg-transparent text-lg font-semibold placeholder-slate-700/60 focus:outline-none"
+                />
+                <textarea
+                  v-model="editing.content"
+                  rows="4"
+                  placeholder="Write your note..."
+                  class="mb-3 w-full flex-1 resize-none bg-transparent text-sm leading-relaxed placeholder-slate-700/60 focus:outline-none"
+                ></textarea>
+                <p v-if="formError" class="mb-2 text-sm font-medium text-red-800">{{ formError }}</p>
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex gap-1.5">
+                    <button
+                      v-for="c in COLORS"
+                      :key="c.name"
+                      type="button"
+                      @click="editing.color = c.name"
+                      :aria-label="`Make it ${c.name}`"
+                      class="h-5 w-5 rounded-full border-2"
+                      :class="[c.cls, editing.color === c.name ? 'border-slate-900' : 'border-white']"
+                    ></button>
+                  </div>
+                  <div class="flex gap-2">
+                    <button
+                      type="button"
+                      @click="cancelEdit"
+                      class="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-black/10"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="saving"
+                      class="rounded-full bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-60"
+                    >
+                      {{ saving ? "Saving..." : "Save" }}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </li>
+
+            <!-- Normal note card -->
+            <li
+              v-else
+              class="flex min-h-56 flex-col rounded-3xl p-5 transition hover:-translate-y-1 hover:shadow-md"
+              :class="colorClass(item.color)"
             >
-              Delete
-            </button>
-          </div>
-        </li>
-      </ul>
-    </main>
+              <h3 class="mb-2 break-words text-lg font-semibold leading-snug">{{ item.title }}</h3>
+              <p class="mb-4 flex-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">{{ item.content }}</p>
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-700">{{ formatDate(item.updated_at) }}</span>
+                <div class="flex gap-1.5">
+                  <button
+                    @click="startEdit(item)"
+                    aria-label="Edit note"
+                    title="Edit"
+                    class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-slate-700"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                  <button
+                    @click="deleteNote(item)"
+                    aria-label="Delete note"
+                    title="Delete"
+                    class="flex h-8 w-8 items-center justify-center rounded-full bg-white/60 text-red-700 hover:bg-white"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+                      <path d="M3 6h18" />
+                      <path d="M8 6V4h8v2" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </li>
+          </template>
+        </ul>
+      </main>
+    </div>
   </div>
 </template>
