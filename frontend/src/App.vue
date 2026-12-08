@@ -152,13 +152,20 @@ onMounted(loadNotes);
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-100 text-slate-800">
+  <div class="min-h-screen bg-slate-100 text-slate-800 sm:py-6">
     <div
-      class="mx-auto flex min-h-screen max-w-6xl bg-white sm:my-6 sm:min-h-[calc(100vh-3rem)] sm:rounded-3xl sm:shadow-sm"
+      class="mx-auto flex min-h-screen max-w-6xl bg-white sm:min-h-[calc(100vh-3rem)] sm:rounded-3xl sm:shadow-sm"
     >
       <!-- Sidebar: tablet and desktop -->
-      <aside class="hidden w-24 shrink-0 flex-col items-center border-r border-slate-100 py-6 sm:flex">
-        <span class="mb-10 text-sm font-semibold">Notes</span>
+       <aside class="hidden w-24 shrink-0 flex-col items-center border-r border-slate-100 py-10 sm:flex">
+        <div class="mb-8 flex h-10 items-center" title="Notes">
+          <svg viewBox="0 0 40 40" class="h-10 w-10" role="img" aria-label="Notes app">
+            <rect x="6" y="7" width="24" height="29" rx="5" fill="#fec971" />
+            <path d="M12 4v6M18 4v6M24 4v6" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M11 17h14M11 22h14M11 27h8" stroke="#0f172a" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round" />
+            <path d="M35.5 14.5 24 30l-4.5 1.5 1.3-4.6L32.2 11.5a2.2 2.2 0 0 1 3.3 3Z" fill="#0f172a" />
+          </svg>
+        </div>
         <button
           @click="dotsOpen = !dotsOpen"
           :aria-label="dotsOpen ? 'Close colour menu' : 'New note'"
