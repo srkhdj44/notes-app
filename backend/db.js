@@ -12,4 +12,10 @@ db.exec(`
   )
 `);
 
+// Add the color column to databases created before it existed
+const columns = db.prepare("PRAGMA table_info(notes)").all();
+if (!columns.some((col) => col.name === "color")) {
+  db.exec("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT 'yellow'");
+}
+
 export default db;

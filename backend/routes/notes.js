@@ -3,16 +3,21 @@ import db from "../db.js";
 
 const router = Router();
 
-// Check the title and content sent by the user
+const COLORS = ["yellow", "orange", "purple", "cyan", "lime"];
+
+// Check the title, content and color sent by the user
 function validate(body) {
-  const { title, content = "" } = body ?? {};
+  const { title, content = "", color = "yellow" } = body ?? {};
   if (typeof title !== "string" || title.trim() === "") {
     return { error: "Title is required" };
   }
   if (typeof content !== "string") {
     return { error: "Content must be text" };
   }
-  return { title: title.trim(), content };
+  if (!COLORS.includes(color)) {
+    return { error: `Color must be one of: ${COLORS.join(", ")}` };
+  }
+  return { title: title.trim(), content, color };
 }
 
 // GET /api/notes: all notes, most recently updated first
@@ -34,8 +39,8 @@ router.post("/", (req, res) => {
   if (input.error) return res.status(400).json({ error: input.error });
 
   const result = db
-    .prepare("INSERT INTO notes (title, content) VALUES (?, ?)")
-    .run(input.title, input.content);
+    .prepare("INSERT INTO notes (title, content, color) VALUES (?, ?, ?)")
+    .run(input.title, input.content, input.color);
 
   const note = db.prepare("SELECT * FROM notes WHERE id = ?").get(result.lastInsertRowid);
   res.status(201).json(note);
@@ -47,8 +52,8 @@ router.put("/:id", (req, res) => {
   if (input.error) return res.status(400).json({ error: input.error });
 
   const result = db
-    .prepare("UPDATE notes SET title = ?, content = ?, updated_at = datetime('now') WHERE id = ?")
-    .run(input.title, input.content, req.params.id);
+    .prepare("UPDATE notes SET title = ?, content = ?, color = ?, updated_at = datetime('now') WHERE id = ?")
+    .run(input.title, input.content, input.color, req.params.id);
 
   if (result.changes === 0) return res.status(404).json({ error: "Note not found" });
 
