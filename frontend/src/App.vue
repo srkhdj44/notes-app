@@ -262,7 +262,7 @@ onMounted(loadNotes);
                   class="mb-3 w-full flex-1 resize-none bg-transparent text-sm leading-relaxed placeholder-slate-700/60 focus:outline-none"
                 ></textarea>
                 <p v-if="formError" class="mb-2 text-sm font-medium text-red-800">{{ formError }}</p>
-                <div class="flex items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
                   <div class="flex gap-1.5">
                     <button
                       v-for="c in COLORS"
@@ -274,7 +274,7 @@ onMounted(loadNotes);
                       :class="[c.cls, editing.color === c.name ? 'border-slate-900' : 'border-white']"
                     ></button>
                   </div>
-                  <div class="flex gap-2">
+                  <div class="ml-auto flex gap-2">
                     <button
                       type="button"
                       @click="cancelEdit"
