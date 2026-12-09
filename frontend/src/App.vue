@@ -138,6 +138,23 @@ async function deleteNote(note) {
   }
 }
 
+async function togglePin(note) {
+  const pinned = !note.pinned;
+  try {
+    const res = await fetch(`${API_URL}/api/notes/${note.id}/pin`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pinned }),
+    });
+    if (!res.ok) throw new Error(`Server responded with ${res.status}`);
+    await loadNotes();
+    showToast(pinned ? "Note pinned" : "Note unpinned");
+  } catch (err) {
+    alert("Could not update the pin. Please try again.");
+    console.error(err);
+  }
+}
+
 function formatDate(value) {
   // The database stores UTC time like "2026-12-07 22:28:35"
   const date = new Date(value.replace(" ", "T") + "Z");
@@ -318,7 +335,28 @@ onMounted(loadNotes);
               class="flex min-h-56 flex-col rounded-3xl p-5 transition hover:-translate-y-1 hover:shadow-md"
               :class="colorClass(item.color)"
             >
-              <h3 class="mb-2 break-words text-lg font-semibold leading-snug">{{ item.title }}</h3>
+              <div class="mb-2 flex items-start justify-between gap-2">
+                <h3 class="break-words text-lg font-semibold leading-snug">{{ item.title }}</h3>
+                <button
+                  @click="togglePin(item)"
+                  :aria-label="item.pinned ? 'Unpin note' : 'Pin note'"
+                  :aria-pressed="!!item.pinned"
+                  :title="item.pinned ? 'Unpin' : 'Pin to top'"
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition"
+                  :class="item.pinned ? 'bg-slate-900 text-[#fec971]' : 'text-slate-900/40 hover:bg-black/10 hover:text-slate-900'"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    class="h-4 w-4"
+                    :fill="item.pinned ? 'currentColor' : 'none'"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z" />
+                  </svg>
+                </button>
+              </div>
               <p class="mb-4 flex-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">{{ item.content }}</p>
               <div class="flex items-center justify-between">
                 <span class="text-xs text-slate-700">{{ formatDate(item.updated_at) }}</span>
