@@ -22,7 +22,7 @@ function validate(body) {
 
 // GET /api/notes: all notes, most recently updated first
 router.get("/", (req, res) => {
-  const notes = db.prepare("SELECT * FROM notes ORDER BY updated_at DESC").all();
+  const notes = db.prepare("SELECT * FROM notes ORDER BY pinned DESC, updated_at DESC").all();
   res.json(notes);
 });
 
@@ -66,6 +66,23 @@ router.delete("/:id", (req, res) => {
   const result = db.prepare("DELETE FROM notes WHERE id = ?").run(req.params.id);
   if (result.changes === 0) return res.status(404).json({ error: "Note not found" });
   res.status(204).end();
+});
+
+// PATCH /api/notes/:id/pin: pin or unpin a note
+router.patch("/:id/pin", (req, res) => {
+  const { pinned } = req.body ?? {};
+  if (typeof pinned !== "boolean") {
+    return res.status(400).json({ error: "pinned must be true or false" });
+  }
+
+  const result = db
+    .prepare("UPDATE notes SET pinned = ? WHERE id = ?")
+    .run(pinned ? 1 : 0, req.params.id);
+
+  if (result.changes === 0) return res.status(404).json({ error: "Note not found" });
+
+  const note = db.prepare("SELECT * FROM notes WHERE id = ?").get(req.params.id);
+  res.json(note);
 });
 
 export default router;

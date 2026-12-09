@@ -18,4 +18,9 @@ if (!columns.some((col) => col.name === "color")) {
   db.exec("ALTER TABLE notes ADD COLUMN color TEXT NOT NULL DEFAULT 'yellow'");
 }
 
+// Add the pinned column (0 = not pinned, 1 = pinned)
+if (!columns.some((col) => col.name === "pinned")) {
+  db.exec("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+}
+
 export default db;
