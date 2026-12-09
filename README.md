@@ -18,6 +18,9 @@ A full-stack notes manager built for the Intern Full Stack Web Developer pre-tas
 - Search notes by title or content as you type
 - Validation on both frontend and backend, with clear error messages
 - Loading, error and empty states
+- Pin a note to keep it at the top
+- Keyboard shortcuts: Ctrl + Enter to save, Esc to cancel
+- Toast messages after saving, updating, deleting and pinning
 
 ## Tech stack
 
@@ -84,6 +87,7 @@ Base URL: `/api/notes`. All bodies are JSON.
 | POST | `/api/notes` | `{ title, content, color }` | 201, the created note | 400 invalid input |
 | PUT | `/api/notes/:id` | `{ title, content, color }` | 200, the updated note | 400 invalid input, 404 not found |
 | DELETE | `/api/notes/:id` | none | 204, no content | 404 not found |
+| PATCH | `/api/notes/:id/pin` | `{ pinned: true }` or `{ pinned: false }` | 200, the updated note | 400 invalid input, 404 not found |
 
 **Rules:** `title` is required and can't be empty. `content` is optional text. `color` is one of `yellow`, `orange`, `purple`, `cyan`, `lime`, and defaults to `yellow`.
 
