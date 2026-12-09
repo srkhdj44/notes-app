@@ -115,6 +115,7 @@ async function saveNote() {
     }
     editing.value = null;
     await loadNotes();
+    showToast(isEditing ? "Note updated" : "Note saved");
   } catch (err) {
     formError.value = err.message;
   } finally {
@@ -130,6 +131,7 @@ async function deleteNote(note) {
     if (!res.ok) throw new Error(`Server responded with ${res.status}`);
     if (editing.value?.id === note.id) editing.value = null;
     await loadNotes();
+    showToast("Note deleted");
   } catch (err) {
     alert("Could not delete the note. Please try again.");
     console.error(err);
@@ -148,6 +150,15 @@ function formatDate(value) {
   });
 }
 
+// A short message at the bottom of the screen after an action
+const toast = ref("");
+let toastTimer = null;
+
+function showToast(message) {
+  toast.value = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (toast.value = ""), 2500);
+}
 onMounted(loadNotes);
 </script>
 
@@ -247,7 +258,13 @@ onMounted(loadNotes);
               class="flex min-h-56 flex-col rounded-3xl p-5 ring-4 ring-slate-900"
               :class="colorClass(editing.color)"
             >
-              <form @submit.prevent="saveNote" class="flex flex-1 flex-col">
+              <form
+                @submit.prevent="saveNote"
+                @keydown.ctrl.enter.prevent="saveNote"
+                @keydown.meta.enter.prevent="saveNote"
+                @keydown.esc="cancelEdit"
+                class="flex flex-1 flex-col"
+              >
                 <input
                   :ref="setTitleEl"
                   v-model="editing.title"
@@ -261,6 +278,7 @@ onMounted(loadNotes);
                   placeholder="Write your note..."
                   class="mb-3 w-full flex-1 resize-none bg-transparent text-sm leading-relaxed placeholder-slate-700/60 focus:outline-none"
                 ></textarea>
+                <p class="mb-2 hidden text-xs text-slate-700/70 sm:block">Ctrl + Enter to save · Esc to cancel</p>
                 <p v-if="formError" class="mb-2 text-sm font-medium text-red-800">{{ formError }}</p>
                 <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
                   <div class="flex gap-1.5">
@@ -334,6 +352,21 @@ onMounted(loadNotes);
           </template>
         </ul>
       </main>
-    </div>
+        </div>
+
+    <Transition
+      enter-from-class="translate-y-4 opacity-0"
+      enter-active-class="transition duration-300"
+      leave-active-class="transition duration-300"
+      leave-to-class="translate-y-4 opacity-0"
+    >
+      <div
+        v-if="toast"
+        role="status"
+        class="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-medium text-white shadow-lg"
+      >
+        {{ toast }}
+      </div>
+    </Transition>
   </div>
 </template>
